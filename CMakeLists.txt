@@ -19,8 +19,6 @@ find_package(tf2_geometry_msgs REQUIRED)
 
 include_directories(
   include
-  ${CMAKE_SOURCE_DIR}/include/onrobot_driver
-  ${rclcpp_INCLUDE_DIRS}
 )
 
 set(THIS_PACKAGE_INCLUDE_DEPENDS
@@ -59,7 +57,8 @@ target_include_directories(onrobot_driver_plugin
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
   PRIVATE
-  include
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/onrobot_driver
 )
 ament_target_dependencies(onrobot_driver_plugin
   ${${PROJECT_NAME}_EXPORTED_TARGETS}
@@ -82,10 +81,6 @@ ament_export_include_directories(
 )
 ament_export_libraries(
   onrobot_driver_plugin
-)
-
-install(DIRECTORY include/
-  DESTINATION include
 )
 
 install(

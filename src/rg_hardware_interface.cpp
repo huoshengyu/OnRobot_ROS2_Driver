@@ -1,3 +1,5 @@
+#include <cmath>
+
 #include "onrobot_driver/rg_hardware_interface.hpp"
 #include "pluginlib/class_list_macros.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -7,7 +9,9 @@ namespace rg_hardware_interface
 
     RGHardwareInterface::RGHardwareInterface()
         : finger_width_state_(0.0),
-          finger_width_command_(0.0)
+          finger_width_command_(0.0),
+          last_command_(0.0),
+          has_last_command_(false)
     {
     }
 
@@ -110,9 +114,19 @@ namespace rg_hardware_interface
             }
 
             // Get the starting width of the gripper.
-            finger_width_state_ = gripper_->getWidthWithOffset();
-            // Set the command to the current state to avoid moving to 0.0 at start.
+            const float width = gripper_->getWidthWithOffset();
+            if (width < 0.0f)
+            {
+                RCLCPP_WARN(rclcpp::get_logger("RGHardwareInterface"), "Initial gripper width read failed; defaulting command to 0.0m");
+                finger_width_state_ = 0.0;
+            }
+            else
+            {
+                finger_width_state_ = width;
+            }
+            // Set the command to the current state to avoid moving unexpectedly at start.
             finger_width_command_ = finger_width_state_;
+            has_last_command_ = false;
         }
         catch (const std::exception &e)
         {
@@ -127,8 +141,8 @@ namespace rg_hardware_interface
         if (gripper_)
         {
             gripper_.reset();
-            gripper_.release();
         }
+        has_last_command_ = false;
         return hardware_interface::CallbackReturn::SUCCESS;
     }
 
@@ -177,7 +191,17 @@ namespace rg_hardware_interface
         }
         try
         {
-            finger_width_state_ = gripper_->getWidthWithOffset();
+            const float width = gripper_->getWidthWithOffset();
+            if (width < 0.0f)
+            {
+                RCLCPP_ERROR_THROTTLE(
+                    rclcpp::get_logger("RGHardwareInterface"),
+                    *rclcpp::Clock::make_shared(),
+                    2000,
+                    "Modbus read returned invalid width");
+                return hardware_interface::return_type::ERROR;
+            }
+            finger_width_state_ = width;
         }
         catch (const std::exception &e)
         {
@@ -196,9 +220,15 @@ namespace rg_hardware_interface
             RCLCPP_ERROR(rclcpp::get_logger("RGHardwareInterface"), "Gripper not initialised");
             return hardware_interface::return_type::ERROR;
         }
+        if (has_last_command_ && std::abs(finger_width_command_ - last_command_) < 1e-4)
+        {
+            return hardware_interface::return_type::OK;
+        }
         try
         {
             gripper_->moveGripper(finger_width_command_);
+            last_command_ = finger_width_command_;
+            has_last_command_ = true;
         }
         catch (const std::exception &e)
         {

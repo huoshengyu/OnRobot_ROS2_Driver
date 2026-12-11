@@ -48,6 +48,8 @@ namespace rg_hardware_interface
         // Internal joint variable (position) in SI units (metres).
         double finger_width_state_;   // measured state (m)
         double finger_width_command_; // commanded position (m)
+        double last_command_;         // last command sent over Modbus (m)
+        bool has_last_command_;       // whether a command has been sent yet
 
         // Connection parameters from hardware_info.
         std::string onrobot_type_;

@@ -8,14 +8,20 @@ RG::RG(const std::string &type, const std::string &ip, int port)
     if (type != "rg2" && type != "rg6")
         throw std::invalid_argument("Please specify either 'rg2' or 'rg6'.");
 
-    // Attempt to establish TCP connection, retrying until successful
-    while (true) {
+    // Attempt to establish TCP connection with bounded retries
+    constexpr int kMaxAttempts = 5;
+    for (int attempt = 1; attempt <= kMaxAttempts; ++attempt) {
         try {
             connection = std::make_unique<TCPConnectionWrapper>(ip, port);
             break;
         } catch (const std::exception &ex) {
-            std::cerr << "Failed to establish TCP connection: " << ex.what()
-                      << ". Retrying in 1 second..." << std::endl;
+            std::cerr << "Failed to establish TCP connection (attempt " << attempt
+                      << "/" << kMaxAttempts << "): " << ex.what() << std::endl;
+            if (attempt == kMaxAttempts) {
+                throw std::runtime_error(
+                    std::string("Unable to connect to OnRobot TCP gripper at ") + ip + ":" +
+                    std::to_string(port) + ": " + ex.what());
+            }
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
     }
@@ -47,14 +53,20 @@ RG::RG(const std::string &type, const std::string &device)
     if (type != "rg2" && type != "rg6")
         throw std::invalid_argument("Please specify either 'rg2' or 'rg6'.");
 
-    // Attempt to establish Serial connection, retrying until successful
-    while (true) {
+    // Attempt to establish Serial connection with bounded retries
+    constexpr int kMaxAttempts = 5;
+    for (int attempt = 1; attempt <= kMaxAttempts; ++attempt) {
         try {
             connection = std::make_unique<SerialConnectionWrapper>(device);
             break;
         } catch (const std::exception &ex) {
-            std::cerr << "Failed to establish Serial connection: " << ex.what()
-                      << ". Retrying in 1 second..." << std::endl;
+            std::cerr << "Failed to establish Serial connection (attempt " << attempt
+                      << "/" << kMaxAttempts << "): " << ex.what() << std::endl;
+            if (attempt == kMaxAttempts) {
+                throw std::runtime_error(
+                    std::string("Unable to connect to OnRobot Serial gripper on ") + device +
+                    ": " + ex.what());
+            }
             std::this_thread::sleep_for(std::chrono::seconds(1));
         }
     }
