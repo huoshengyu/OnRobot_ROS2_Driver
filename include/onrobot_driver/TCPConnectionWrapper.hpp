@@ -21,7 +21,7 @@ public:
     }
 
     void close() override {
-        // Do nothing at the moment. Can explicitly close the connection if needed.
+        connection = MB::TCP::Connection();
     }
 
 private:

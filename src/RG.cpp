@@ -1,4 +1,6 @@
 #include "RG.hpp"
+#include <algorithm>
+#include <cmath>
 
 RG::RG(const std::string &type, const std::string &ip, int port)
     : type(type)
@@ -138,57 +140,32 @@ void RG::setControlMode(uint16_t command)
     // Write the control command to the REG_CONTROL register.
     std::vector<MB::ModbusCell> values = {MB::ModbusCell(command)};
     MB::ModbusRequest req(DEVICE_ID, MB::utils::WriteSingleAnalogOutputRegister, REG_CONTROL, 1, values);
-    try
-    {
-        sendRequest(req);
-    }
-    catch (const MB::ModbusException &)
-    {
-        std::cerr << "Failed to set control mode." << std::endl;
-    }
+    sendRequest(req);
 }
 
 void RG::setTargetForce(float force_val)
 {
-    std::vector<MB::ModbusCell> values = {MB::ModbusCell((uint16_t)(force_val*10.0f))};
+    float clamped = std::max(0.0f, std::min(max_force, force_val));
+    std::vector<MB::ModbusCell> values = {MB::ModbusCell(static_cast<uint16_t>(std::lround(clamped * 10.0f)))};
     MB::ModbusRequest req(DEVICE_ID, MB::utils::WriteSingleAnalogOutputRegister, REG_TARGET_FORCE, 1, values);
-    try
-    {
-        sendRequest(req);
-    }
-    catch (const MB::ModbusException &)
-    {
-        std::cerr << "Failed to set target force." << std::endl;
-    }
+    sendRequest(req);
 }
 
 void RG::setTargetWidth(float width_val)
 {
-    std::vector<MB::ModbusCell> values = {MB::ModbusCell((uint16_t)(width_val*10000.0f))};
+    float clamped = std::max(0.0f, std::min(max_width, width_val));
+    std::vector<MB::ModbusCell> values = {MB::ModbusCell(static_cast<uint16_t>(std::lround(clamped * 10000.0f)))};
     MB::ModbusRequest req(DEVICE_ID, MB::utils::WriteSingleAnalogOutputRegister, REG_TARGET_WIDTH, 1, values);
-    try
-    {
-        sendRequest(req);
-    }
-    catch (const MB::ModbusException &)
-    {
-        std::cerr << "Failed to set target width." << std::endl;
-    }
+    sendRequest(req);
 }
 
 void RG::setFingertipOffset(float offset_val)
 {
-    std::vector<MB::ModbusCell> values = {MB::ModbusCell((uint16_t)(offset_val*10000.0f))};
+    float clamped = std::max(0.0f, std::min(max_width, offset_val));
+    std::vector<MB::ModbusCell> values = {MB::ModbusCell(static_cast<uint16_t>(std::lround(clamped * 10000.0f)))};
     MB::ModbusRequest req(DEVICE_ID, MB::utils::WriteMultipleAnalogOutputHoldingRegisters, REG_SET_FINGERTIP_OFFSET, 1, values);
-    try
-    {
-        sendRequest(req);
-        std::cout << "Fingertip offset set to " << offset_val << std::endl;
-    }
-    catch (const MB::ModbusException &)
-    {
-        std::cerr << "Failed to set fingertip offset." << std::endl;
-    }
+    sendRequest(req);
+    std::cout << "Fingertip offset set to " << clamped << std::endl;
 }
 
 float RG::getFingertipOffset()
@@ -197,6 +174,8 @@ float RG::getFingertipOffset()
     try
     {
         MB::ModbusResponse resp = sendRequest(req);
+        if (resp.registerValues().empty())
+            throw MB::ModbusException(MB::utils::ProtocolError);
         uint16_t regValue = resp.registerValues().front().isReg() ? resp.registerValues().front().reg() : 0;
         return (float)regValue / 10000.0f;
     }
@@ -213,6 +192,8 @@ float RG::getWidth()
     try
     {
         MB::ModbusResponse resp = sendRequest(req);
+        if (resp.registerValues().empty())
+            throw MB::ModbusException(MB::utils::ProtocolError);
         uint16_t regValue = resp.registerValues().front().isReg() ? resp.registerValues().front().reg() : 0;
         return (float)regValue / 10000.0f;
     }
@@ -230,6 +211,8 @@ std::vector<int> RG::getStatus()
     try
     {
         MB::ModbusResponse resp = sendRequest(req);
+        if (resp.registerValues().empty())
+            throw MB::ModbusException(MB::utils::ProtocolError);
         uint16_t reg = resp.registerValues().front().isReg() ? resp.registerValues().front().reg() : 0;
         status_list[0] = (reg & (1 << 0)) ? 1 : 0;
         status_list[1] = (reg & (1 << 1)) ? 1 : 0;
@@ -254,6 +237,8 @@ std::vector<int> RG::getStatusAndPrint()
     try
     {
         MB::ModbusResponse resp = sendRequest(req);
+        if (resp.registerValues().empty())
+            throw MB::ModbusException(MB::utils::ProtocolError);
         uint16_t reg = resp.registerValues().front().isReg() ? resp.registerValues().front().reg() : 0;
         // Interpret individual bits.
         if (reg & (1 << 0))
@@ -306,6 +291,8 @@ float RG::getWidthWithOffset()
     try
     {
         MB::ModbusResponse resp = sendRequest(req);
+        if (resp.registerValues().empty())
+            throw MB::ModbusException(MB::utils::ProtocolError);
         uint16_t regValue = resp.registerValues().front().isReg() ? resp.registerValues().front().reg() : 0;
         return (float)regValue / 10000.0f;
     }
