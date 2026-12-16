@@ -51,7 +51,8 @@ private:
     float default_force;
     float default_fingertip_offset;
 
-    // Constants for registers and commands
+    // Standard OnRobot RG2 / RG6 Modbus register map (device ID 65).
+    // Note: OnRobot RG2-FT uses shifted registers (TargetForce=2, TargetWidth=3, Control=4, ActualWidth=280).
     static constexpr uint16_t DEVICE_ID = 65;
     static constexpr uint16_t REG_TARGET_FORCE = 0;
     static constexpr uint16_t REG_TARGET_WIDTH = 1;

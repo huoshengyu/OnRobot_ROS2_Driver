@@ -16,6 +16,7 @@ namespace rg_hardware_interface
           port_(502),
           worker_running_(false),
           io_ok_(true),
+          consecutive_errors_(0),
           command_pending_(false),
           has_queued_command_(false),
           queued_command_(0.0),
@@ -134,16 +135,25 @@ namespace rg_hardware_interface
                 gripper_ = std::make_unique<RG>(onrobot_type_, device_);
             }
 
-            const float width = gripper_->getWidthWithOffset();
+            float width = -1.0f;
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                width = gripper_->getWidthWithOffset();
+                if (width >= 0.0f)
+                {
+                    break;
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            }
             if (width < 0.0f)
             {
-                RCLCPP_WARN(rclcpp::get_logger("RGHardwareInterface"), "Initial gripper width read failed; defaulting command to 0.0m");
-                finger_width_state_ = 0.0;
+                RCLCPP_ERROR(
+                    rclcpp::get_logger("RGHardwareInterface"),
+                    "Initial gripper width read failed after retries; aborting configure to avoid commanding 0.0m");
+                gripper_.reset();
+                return hardware_interface::CallbackReturn::ERROR;
             }
-            else
-            {
-                finger_width_state_ = width;
-            }
+            finger_width_state_ = width;
             finger_width_velocity_ = 0.0;
             finger_width_command_ = finger_width_state_;
 
@@ -154,6 +164,7 @@ namespace rg_hardware_interface
             has_queued_command_ = false;
             command_pending_ = false;
             io_ok_ = true;
+            consecutive_errors_ = 0;
             last_error_msg_.clear();
         }
         catch (const std::exception &e)
@@ -307,13 +318,29 @@ namespace rg_hardware_interface
                 if (cycle_ok)
                 {
                     latest_width_ = static_cast<double>(width);
+                    consecutive_errors_ = 0;
                     io_ok_ = true;
                     last_error_msg_.clear();
                 }
                 else
                 {
-                    io_ok_ = false;
+                    ++consecutive_errors_;
                     last_error_msg_ = cycle_err;
+                    if (consecutive_errors_ >= kMaxConsecutiveErrors)
+                    {
+                        io_ok_ = false;
+                    }
+                    else
+                    {
+                        RCLCPP_WARN_THROTTLE(
+                            rclcpp::get_logger("RGHardwareInterface"),
+                            *steady_clock_,
+                            2000,
+                            "Transient OnRobot Modbus error (%zu/%zu): %s",
+                            consecutive_errors_,
+                            kMaxConsecutiveErrors,
+                            cycle_err.c_str());
+                    }
                 }
             }
         }

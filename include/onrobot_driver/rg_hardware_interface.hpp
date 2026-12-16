@@ -70,6 +70,8 @@ namespace rg_hardware_interface
         std::condition_variable worker_cv_;
         bool worker_running_;
         bool io_ok_;
+        size_t consecutive_errors_;
+        static constexpr size_t kMaxConsecutiveErrors = 10;
         bool command_pending_;
         bool has_queued_command_;
         double queued_command_;
