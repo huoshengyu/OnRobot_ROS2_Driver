@@ -224,6 +224,7 @@ namespace rg_hardware_interface
             std::lock_guard<std::mutex> lock(state_mutex_);
             worker_running_ = true;
             io_ok_ = true;
+            consecutive_errors_ = 0;
             last_error_msg_.clear();
         }
         worker_thread_ = std::thread(&RGHardwareInterface::workerLoop, this);
@@ -291,6 +292,11 @@ namespace rg_hardware_interface
                 {
                     cycle_ok = false;
                     cycle_err = std::string("Modbus write failed: ") + e.what();
+                    std::lock_guard<std::mutex> lock(state_mutex_);
+                    if (std::abs(queued_command_ - target_width) < 1e-6)
+                    {
+                        command_pending_ = false;
+                    }
                 }
             }
 
